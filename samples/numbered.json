@@ -1,0 +1,12 @@
+{
+  "draft": {
+    "draft_id": "serial-guide",
+    "width": 10,
+    "height": 1,
+    "sections": [{"title": "展教讲义", "text": "甲页\n乙页"}]
+  },
+  "copies": [
+    {"label": "A", "body_stock": ["A01", "A02"], "first_scan": ["A01"], "seal_stock": ["AS01", "AS02"], "replacement_stock": ["A03"]},
+    {"label": "B", "body_stock": ["B01", "B02"], "first_scan": ["B01", "B02"], "seal_stock": ["BS01", "BS02"], "replacement_stock": ["B03"]}
+  ]
+}

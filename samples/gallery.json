@@ -1,0 +1,11 @@
+{
+  "draft": {
+    "draft_id": "gallery",
+    "width": 3,
+    "height": 2,
+    "manuscript": "# 展品说明\n甲𠀋乙🙂丙丁戊\n# 观察提示\n\n辛壬"
+  },
+  "stock": ["P10", "P20"],
+  "events": [1, 2],
+  "revised_manuscript": "# 新展签\n另稿"
+}
