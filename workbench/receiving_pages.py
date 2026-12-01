@@ -1,14 +1,22 @@
 import sqlite3
 from html import escape
 
+from numbered.store import NumberedStore
 from receiving.delivery import DeliveryIncomplete, deliver_job, delivery_status
 from receiving.history import delivery_read
 from receiving.sheets import BatchSheetConflict, receive_sheet
 from receiving.store import DeliverySnapshot
+from workbench.numbered_pages import show_numbered_receiving, submit_numbered_delivery, submit_numbered_sheet
 from workbench.proof_pages import View, alert, render_page_rows, string_field
 
 
+def _numbered(connection: sqlite3.Connection, batch_id: int | str) -> bool:
+    return NumberedStore(connection).find_copy(batch_id) is not None
+
+
 def show_receiving(connection: sqlite3.Connection, batch_id: int | str) -> View:
+    if _numbered(connection, batch_id):
+        return show_numbered_receiving(connection, batch_id)
     state = delivery_status(connection, batch_id)
     batch = state['batch_id']
     expected = '、'.join(map(str, state['expected_pages']))
@@ -39,6 +47,8 @@ def show_receiving(connection: sqlite3.Connection, batch_id: int | str) -> View:
 
 
 def submit_sheet(connection: sqlite3.Connection, batch_id: int | str, data: dict) -> View:
+    if _numbered(connection, batch_id):
+        return submit_numbered_sheet(connection, batch_id, data)
     sheet_id = string_field(data, 'sheet_id')
     try:
         result = receive_sheet(connection, batch_id, sheet_id)
@@ -64,6 +74,8 @@ def _delivery_view(snapshot: DeliverySnapshot) -> View:
 
 
 def submit_delivery(connection: sqlite3.Connection, batch_id: int | str) -> View:
+    if _numbered(connection, batch_id):
+        return submit_numbered_delivery(connection, batch_id)
     try:
         snapshot = deliver_job(connection, batch_id)
     except DeliveryIncomplete as exc:

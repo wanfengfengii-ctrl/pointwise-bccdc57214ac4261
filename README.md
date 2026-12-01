@@ -41,6 +41,23 @@
 
 空稿与非法尺寸返回 422。未知稿件、印样、批次或交件返回 404。过期校样、错批点纸、未确认批点纸和欠页交件返回 409。欠页交件响应包含 `missing_pages`。
 
+## 编号交件
+
+冻结印样可开办一条编号序列，正式件从 1 连续签发。本工作台采用随册出签（`with_copy`）：首签随编号册投印，已印封签的号始终归原册，正式交件按号依次办理。封签纸面以带标签的十进制整数印有正式件号和原批号。完整约定见 `NUMBERED.md`。
+
+| 方法与路径 | 输入 | 成功结果 |
+| --- | --- | --- |
+| `POST /api/editions/{edition_id}/numbered` | `{}` | 201 开办序列（已开办则 200 返回原序列），含 `mode` 与各册状态 |
+| `GET /api/editions/{edition_id}/numbered` | 印样号 | 200，序列状态：各册 `batch_id`、`formal_number`、在用封签及点收状态、`missing_pages`、`ready`、挡办原因、待换原纸号 |
+| `POST /api/jobs` | `edition_id` 加 `numbered: true`（表单为 `1`） | 201，投印编号册并随册印出首签；省略 `numbered` 时照常投普通批 |
+| `POST /api/jobs/{batch_id}/numbered/seal` | `{}` | 点齐后出签方式的首次出签入口；随册出签下返回 409 |
+| `POST /api/jobs/{batch_id}/numbered/spoil` | `sheet_id` | 200，按实纸号报废本册封签或正文 |
+| `POST /api/jobs/{batch_id}/numbered/reprint` | `sheet_id` | 200，按原号原册（正文按原批原页）重出，返回新 `sheet_id`，替纸须重新点收 |
+| `POST /api/jobs/{batch_id}/deliver` | `{}` | 200，编号册固定交件记录：`formal_number`、`edition_id`、`batch_id`、`seal_sheet_id` 及按页次排列的实交 `pages` |
+| `GET /api/editions/{edition_id}/numbered/{formal_number}` | 印样号、正式件号 | 200，按正式号领取同一条固定交件记录 |
+
+点收作废纸或串册纸、欠页、缺签、越号交件，以及已交后的换件均返回 409。已交册重复提交交件取回已固定记录。普通批与既往交件保持原入口和返回格式。
+
 ## 台架与回归
 
 `press.device.DeviceRig` 是单机台架。正常发送有序 `DevicePage`，纸面可观察数据为 `sheet_id` 和 `text`。`load_supply` 可装入具名供纸包，指定包用尽时不会替供。样例可给定逐页事件和回包方式，通过 `advance` 推进任务，`observe_drain` 读取指定设备任务是否还会出纸。未指定原纸的默认供纸使用本次台架的唯一序列。
@@ -61,4 +78,10 @@ python3 -B -m unittest discover -s tests -t . -v
 
 ```sh
 python3 -B -m samples.demo
+```
+
+编号交件演示从 `samples/numbered.json` 读取两册供纸，办理开办序列、随册出签、点收、报废重出、按号交件及按正式号查回实交纸，同样使用独立临时库。
+
+```sh
+python3 -B -m samples.numbered_demo
 ```

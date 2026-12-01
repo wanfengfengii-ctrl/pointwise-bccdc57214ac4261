@@ -4,6 +4,7 @@ from pathlib import Path
 
 from edition.store import create_edition_schema
 from layout.drafts import create_draft_schema
+from numbered.store import create_numbered_schema
 from press.store import create_job_schema
 from receiving.store import create_receiving_schema
 
@@ -22,3 +23,4 @@ def initialize_database(path: str | Path) -> None:
         create_edition_schema(connection)
         create_job_schema(connection)
         create_receiving_schema(connection)
+        create_numbered_schema(connection)

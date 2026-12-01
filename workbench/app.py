@@ -8,11 +8,26 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from edition.store import EditionNotFound
 from layout.drafts import DraftNotFound
+from numbered.copies import (
+    NumberedConflict,
+    NumberedCopyNotFound,
+    NumberedDeliveryNotFound,
+    NumberedSequenceNotFound,
+    SequenceNotOpen,
+)
 from press.device import DeviceRig
 from press.dispatch import InvalidPrintPlan
 from press.store import JobNotFound
 from receiving.history import DeliveryNotFound
 from workbench.database import initialize_database, open_database
+from workbench.numbered_pages import (
+    open_numbered,
+    show_numbered_delivery,
+    show_sequence,
+    submit_reprint,
+    submit_seal,
+    submit_spoil,
+)
 from workbench.press_pages import show_job, submit_print
 from workbench.proof_pages import InvalidForm, View, alert, draft_form, number_field, show_proof, string_field, submit_proof
 from workbench.receiving_pages import show_delivery, show_receiving, submit_delivery, submit_sheet
@@ -127,12 +142,17 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
             data, form = self._read_data() if method == 'POST' else ({}, False)
             with closing(open_database(self.server.database)) as connection:
                 view = self._route(connection, method, path, query, data, form)
-        except (DraftNotFound, EditionNotFound, JobNotFound, DeliveryNotFound) as exc:
+        except (DraftNotFound, EditionNotFound, JobNotFound, DeliveryNotFound,
+                NumberedSequenceNotFound, NumberedCopyNotFound, NumberedDeliveryNotFound) as exc:
             view = _error(404, 'not_found', str(exc))
         except InvalidForm as exc:
             view = _error(422, 'invalid_input', str(exc))
         except InvalidPrintPlan as exc:
             view = _error(409, 'invalid_print_plan', str(exc))
+        except SequenceNotOpen as exc:
+            view = _error(409, 'sequence_not_open', str(exc))
+        except NumberedConflict as exc:
+            view = _error(409, exc.code, str(exc))
         except RequestError as exc:
             view = _error(exc.status, 'invalid_request', str(exc))
         if wants_json:
@@ -166,6 +186,12 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
                 return show_edition(connection, number_field(query, 'edition_id'))
             case 'GET', ['editions', edition_id]:
                 return show_edition(connection, edition_id)
+            case 'POST', ['editions', edition_id, 'numbered']:
+                return open_numbered(connection, edition_id)
+            case 'GET', ['editions', edition_id, 'numbered']:
+                return show_sequence(connection, edition_id)
+            case 'GET', ['editions', edition_id, 'numbered', formal_number]:
+                return show_numbered_delivery(connection, edition_id, formal_number)
             case 'POST', ['jobs']:
                 return submit_print(connection, self.server.device, data)
             case 'GET', ['jobs']:
@@ -178,6 +204,12 @@ class WorkbenchHandler(BaseHTTPRequestHandler):
                 return submit_sheet(connection, batch_id, data)
             case 'POST', ['jobs', batch_id, 'deliver']:
                 return submit_delivery(connection, batch_id)
+            case 'POST', ['jobs', batch_id, 'numbered', 'seal']:
+                return submit_seal(connection, batch_id)
+            case 'POST', ['jobs', batch_id, 'numbered', 'spoil']:
+                return submit_spoil(connection, batch_id, data)
+            case 'POST', ['jobs', batch_id, 'numbered', 'reprint']:
+                return submit_reprint(connection, self.server.device, batch_id, data)
             case 'GET', ['deliveries']:
                 return show_delivery(connection, number_field(query, 'delivery_id'))
             case 'GET', ['deliveries', delivery_id]:
